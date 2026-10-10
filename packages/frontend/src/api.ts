@@ -4,6 +4,15 @@ const api = axios.create({
   baseURL: '/api',
 });
 
+// Add auth token to all requests
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 export interface NodeType {
   type: string;
   name: string;

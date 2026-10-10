@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import ReactFlow, {
   Node,
+  Edge,
   addEdge,
   Connection,
   useNodesState,
@@ -17,7 +18,7 @@ import { updateWorkflow, executeWorkflow } from '../api';
 import { CustomNode } from './CustomNode';
 import { NodePanel } from './NodePanel';
 import { NodePropertiesPanel } from './NodePropertiesPanel';
-import { Play, Save } from 'lucide-react';
+import { Play, Save, AlertTriangle } from 'lucide-react';
 
 const nodeTypes: NodeTypes = {
   custom: CustomNode,
@@ -27,6 +28,7 @@ export const WorkflowEditor: React.FC = () => {
   const { currentWorkflow, setCurrentWorkflow, selectedNode, setSelectedNode } = useStore();
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const [selectedEdge, setSelectedEdge] = useState<Edge | null>(null);
   const [saving, setSaving] = useState(false);
   const [executing, setExecuting] = useState(false);
 
@@ -102,6 +104,12 @@ export const WorkflowEditor: React.FC = () => {
 
   const onPaneClick = useCallback(() => {
     setSelectedNode(null);
+    setSelectedEdge(null);
+  }, [setSelectedNode]);
+
+  const onEdgeClick = useCallback((_: React.MouseEvent, edge: Edge) => {
+    setSelectedEdge(edge);
+    setSelectedNode(null);
   }, [setSelectedNode]);
 
   if (!currentWorkflow) {
@@ -131,6 +139,7 @@ export const WorkflowEditor: React.FC = () => {
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           onNodeClick={onNodeClick}
+          onEdgeClick={onEdgeClick}
           onPaneClick={onPaneClick}
           nodeTypes={nodeTypes}
           fitView
@@ -160,8 +169,71 @@ export const WorkflowEditor: React.FC = () => {
           </Panel>
         </ReactFlow>
       </div>
-
+      
       {selectedNode && <NodePropertiesPanel nodeId={selectedNode} />}
+      
+      {selectedEdge && (
+        <div className="w-80 bg-white border-l border-gray-200 p-4">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold">连接属性</h3>
+            <button
+              onClick={() => setSelectedEdge(null)}
+              className="p-1 hover:bg-gray-100 rounded"
+            >
+              ×
+            </button>
+          </div>
+          
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                来源节点
+              </label>
+              <div className="text-sm text-gray-600">
+                {nodes.find(n => n.id === selectedEdge.source)?.data.label || selectedEdge.source}
+              </div>
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                目标节点
+              </label>
+              <div className="text-sm text-gray-600">
+                {nodes.find(n => n.id === selectedEdge.target)?.data.label || selectedEdge.target}
+              </div>
+            </div>
+            
+            <div className="pt-4 border-t border-gray-200">
+              <label className="flex items-center space-x-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={(selectedEdge.data as any)?.errorEdge || false}
+                  onChange={(e) => {
+                    setEdges((eds) =>
+                      eds.map((edge) =>
+                        edge.id === selectedEdge.id
+                          ? { ...edge, data: { ...edge.data, errorEdge: e.target.checked }, style: e.target.checked ? { stroke: '#ef4444', strokeWidth: 2 } : {} }
+                          : edge
+                      )
+                    );
+                    setSelectedEdge({ ...selectedEdge, data: { ...selectedEdge.data, errorEdge: e.target.checked } });
+                  }}
+                  className="w-4 h-4 text-red-600"
+                />
+                <div>
+                  <div className="text-sm font-medium text-gray-700 flex items-center gap-1">
+                    <AlertTriangle size={16} className="text-red-500" />
+                    错误边
+                  </div>
+                  <div className="text-xs text-gray-500 mt-1">
+                    节点失败时使用此路径
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

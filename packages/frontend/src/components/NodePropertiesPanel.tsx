@@ -134,6 +134,81 @@ export const NodePropertiesPanel: React.FC<Props> = ({ nodeId }) => {
             </div>
           ))}
         </div>
+
+        {/* Retry Configuration */}
+        {nodeType.category === 'action' && (
+          <div className="mt-6 pt-6 border-t border-gray-200">
+            <div className="mb-4">
+              <label className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  checked={node.data.retry?.enabled || false}
+                  onChange={(e) => {
+                    const retry = node.data.retry || {};
+                    handleChange('retry', { ...retry, enabled: e.target.checked });
+                  }}
+                  className="w-4 h-4"
+                />
+                <span className="text-sm font-medium text-gray-700">启用重试</span>
+              </label>
+            </div>
+
+            {node.data.retry?.enabled && (
+              <div className="space-y-3 ml-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    重试次数
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="10"
+                    value={node.data.retry?.count || 3}
+                    onChange={(e) => {
+                      const retry = node.data.retry || {};
+                      handleChange('retry', { ...retry, count: parseInt(e.target.value) });
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    延迟 (毫秒)
+                  </label>
+                  <input
+                    type="number"
+                    min="100"
+                    step="100"
+                    value={node.data.retry?.delay || 1000}
+                    onChange={(e) => {
+                      const retry = node.data.retry || {};
+                      handleChange('retry', { ...retry, delay: parseInt(e.target.value) });
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    退避策略
+                  </label>
+                  <select
+                    value={node.data.retry?.backoff || 'fixed'}
+                    onChange={(e) => {
+                      const retry = node.data.retry || {};
+                      handleChange('retry', { ...retry, backoff: e.target.value });
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="fixed">固定延迟</option>
+                    <option value="exponential">指数退避</option>
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
