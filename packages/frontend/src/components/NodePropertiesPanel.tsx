@@ -1,0 +1,140 @@
+import React from 'react';
+import { useStore } from '../store';
+import { useReactFlow } from 'reactflow';
+import { X } from 'lucide-react';
+
+interface Props {
+  nodeId: string;
+}
+
+export const NodePropertiesPanel: React.FC<Props> = ({ nodeId }) => {
+  const { setSelectedNode, nodeTypes } = useStore();
+  const { getNode, setNodes } = useReactFlow();
+
+  const node = getNode(nodeId);
+  if (!node) return null;
+
+  const nodeType = nodeTypes.find(nt => nt.type === node.data.nodeType);
+  if (!nodeType) return null;
+
+  const handleChange = (inputName: string, value: any) => {
+    setNodes((nds) =>
+      nds.map((n) =>
+        n.id === nodeId
+          ? { ...n, data: { ...n.data, [inputName]: value } }
+          : n
+      )
+    );
+  };
+
+  const renderInput = (input: any) => {
+    const value = node.data[input.name] ?? input.default ?? '';
+
+    switch (input.type) {
+      case 'select':
+        return (
+          <select
+            value={value}
+            onChange={(e) => handleChange(input.name, e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            {input.options?.map((opt: any) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        );
+
+      case 'number':
+        return (
+          <input
+            type="number"
+            value={value}
+            onChange={(e) => handleChange(input.name, e.target.value)}
+            placeholder={input.placeholder}
+            className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        );
+
+      case 'boolean':
+        return (
+          <input
+            type="checkbox"
+            checked={value}
+            onChange={(e) => handleChange(input.name, e.target.checked)}
+            className="w-5 h-5"
+          />
+        );
+
+      case 'json':
+        return (
+          <textarea
+            value={value}
+            onChange={(e) => handleChange(input.name, e.target.value)}
+            placeholder={input.placeholder}
+            rows={4}
+            className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm"
+          />
+        );
+
+      default:
+        return (
+          <input
+            type="text"
+            value={value}
+            onChange={(e) => handleChange(input.name, e.target.value)}
+            placeholder={input.placeholder}
+            className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        );
+    }
+  };
+
+  return (
+    <div className="w-80 bg-white border-l border-gray-200 overflow-y-auto">
+      <div className="p-4">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold">节点属性</h3>
+          <button
+            onClick={() => setSelectedNode(null)}
+            className="p-1 hover:bg-gray-100 rounded"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="mb-4 pb-4 border-b border-gray-200">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            节点名称
+          </label>
+          <input
+            type="text"
+            value={node.data.label || ''}
+            onChange={(e) => handleChange('label', e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        <div className="space-y-4">
+          <div className="text-sm font-medium text-gray-900">
+            {nodeType.name}
+          </div>
+          <div className="text-xs text-gray-500 mb-4">
+            {nodeType.description}
+          </div>
+
+          {nodeType.inputs.map((input) => (
+            <div key={input.name}>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                {input.description || input.name}
+                {input.required && <span className="text-red-500 ml-1">*</span>}
+              </label>
+              {renderInput(input)}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
