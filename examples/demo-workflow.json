@@ -1,0 +1,98 @@
+{
+  "name": "演示工作流 - HTTP请求 + AI处理 + 通知",
+  "description": "这是一个示例工作流：获取数据 -> AI分析 -> 发送通知",
+  "active": false,
+  "nodes": [
+    {
+      "id": "trigger-1",
+      "type": "trigger-manual",
+      "position": { "x": 100, "y": 100 },
+      "data": {
+        "label": "手动触发"
+      }
+    },
+    {
+      "id": "http-1",
+      "type": "http-request",
+      "position": { "x": 100, "y": 200 },
+      "data": {
+        "label": "获取天气数据",
+        "method": "GET",
+        "url": "https://api.example.com/weather?city=beijing",
+        "headers": "{\"Accept\": \"application/json\"}"
+      }
+    },
+    {
+      "id": "code-1",
+      "type": "code",
+      "position": { "x": 100, "y": 320 },
+      "data": {
+        "label": "提取温度",
+        "code": "return { temperature: input.data.temp, city: input.data.city };"
+      }
+    },
+    {
+      "id": "if-1",
+      "type": "if",
+      "position": { "x": 100, "y": 440 },
+      "data": {
+        "label": "温度检查",
+        "condition": "input.temperature > 30"
+      }
+    },
+    {
+      "id": "wecom-1",
+      "type": "wecom",
+      "position": { "x": -50, "y": 580 },
+      "data": {
+        "label": "高温警告",
+        "webhook": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=YOUR_KEY",
+        "msgtype": "text",
+        "content": "⚠️ 高温预警！当前温度超过30度"
+      }
+    },
+    {
+      "id": "dingtalk-1",
+      "type": "dingtalk",
+      "position": { "x": 250, "y": 580 },
+      "data": {
+        "label": "正常通知",
+        "webhook": "https://oapi.dingtalk.com/robot/send?access_token=YOUR_TOKEN",
+        "msgtype": "text",
+        "content": "✅ 天气正常，温度适宜"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "trigger-1",
+      "target": "http-1"
+    },
+    {
+      "id": "e2",
+      "source": "http-1",
+      "target": "code-1"
+    },
+    {
+      "id": "e3",
+      "source": "code-1",
+      "target": "if-1"
+    },
+    {
+      "id": "e4",
+      "source": "if-1",
+      "target": "wecom-1",
+      "sourceHandle": "true"
+    },
+    {
+      "id": "e5",
+      "source": "if-1",
+      "target": "dingtalk-1",
+      "sourceHandle": "false"
+    }
+  ],
+  "trigger": {
+    "type": "manual"
+  }
+}
