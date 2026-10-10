@@ -16,6 +16,17 @@ export class Database {
 
   async init() {
     await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id VARCHAR(255) PRIMARY KEY,
+        username VARCHAR(255) UNIQUE NOT NULL,
+        password VARCHAR(255) NOT NULL,
+        role VARCHAR(50) NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
+    await this.pool.query(`
       CREATE TABLE IF NOT EXISTS workflows (
         id VARCHAR(255) PRIMARY KEY,
         name VARCHAR(255) NOT NULL,
@@ -24,6 +35,7 @@ export class Database {
         nodes JSONB NOT NULL,
         edges JSONB NOT NULL,
         trigger JSONB,
+        webhook_secret VARCHAR(255),
         created_at TIMESTAMP DEFAULT NOW(),
         updated_at TIMESTAMP DEFAULT NOW()
       )
@@ -272,6 +284,74 @@ export class Database {
 
   async deleteWebhookTrigger(workflowId: string): Promise<void> {
     await this.pool.query('DELETE FROM webhook_triggers WHERE workflow_id = $1', [workflowId]);
+  }
+
+  // Users
+  async createUser(user: any): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO users (id, username, password, role, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [user.id, user.username, user.password, user.role, user.createdAt, user.updatedAt]
+    );
+  }
+
+  async getUserByUsername(username: string): Promise<any | null> {
+    const result = await this.pool.query(
+      'SELECT * FROM users WHERE username = $1',
+      [username]
+    );
+    if (result.rows.length === 0) return null;
+    return result.rows[0];
+  }
+
+  async getUserById(id: string): Promise<any | null> {
+    const result = await this.pool.query(
+      'SELECT id, username, role, created_at, updated_at FROM users WHERE id = $1',
+      [id]
+    );
+    if (result.rows.length === 0) return null;
+    return result.rows[0];
+  }
+
+  async listUsers(): Promise<any[]> {
+    const result = await this.pool.query(
+      'SELECT id, username, role, created_at, updated_at FROM users ORDER BY created_at DESC'
+    );
+    return result.rows;
+  }
+
+  async updateUser(id: string, updates: any): Promise<void> {
+    const fields: string[] = [];
+    const values: any[] = [];
+    let paramIndex = 1;
+
+    if (updates.password !== undefined) {
+      fields.push(`password = $${paramIndex++}`);
+      values.push(updates.password);
+    }
+    if (updates.role !== undefined) {
+      fields.push(`role = $${paramIndex++}`);
+      values.push(updates.role);
+    }
+
+    fields.push(`updated_at = $${paramIndex++}`);
+    values.push(new Date());
+
+    values.push(id);
+
+    await this.pool.query(
+      `UPDATE users SET ${fields.join(', ')} WHERE id = $${paramIndex}`,
+      values
+    );
+  }
+
+  async deleteUser(id: string): Promise<void> {
+    await this.pool.query('DELETE FROM users WHERE id = $1', [id]);
+  }
+
+  async getUserCount(): Promise<number> {
+    const result = await this.pool.query('SELECT COUNT(*) as count FROM users');
+    return parseInt(result.rows[0].count);
   }
 
   // Mappers

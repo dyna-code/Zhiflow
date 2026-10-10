@@ -34,21 +34,18 @@ export class WorkflowExecutor {
     await this.db.createExecution(execution);
 
     try {
-      // 找到触发节点（没有输入边的节点）
       const triggerNode = this.findTriggerNode(workflow);
       if (!triggerNode) {
         throw new Error('未找到触发节点');
       }
 
-      // 执行工作流
-      const result = await this.executeNode(
+      await this.executeNode(
         triggerNode,
         workflow,
         execution,
         triggerData || {}
       );
 
-      // 更新执行状态
       execution.status = 'success';
       execution.finishedAt = new Date();
       await this.db.updateExecution(executionId, {
@@ -91,80 +88,140 @@ export class WorkflowExecutor {
       status: 'running',
       startedAt: new Date(),
       input,
+      retryAttempts: 0,
+      retryHistory: [],
     };
 
     execution.nodeExecutions.push(nodeExecution);
 
-    try {
-      // 获取节点处理器
-      const nodeType = this.nodeRegistry.getNodeType(node.type);
-      if (!nodeType) {
-        throw new Error(`未知节点类型: ${node.type}`);
+    const nodeType = this.nodeRegistry.getNodeType(node.type);
+    if (!nodeType) {
+      throw new Error(`未知节点类型: ${node.type}`);
+    }
+
+    const context: ExecutionContext = {
+      workflowId: workflow.id,
+      executionId: execution.id,
+      getCredential: async (credentialId: string) => {
+        const cred = await this.db.getCredential(credentialId);
+        if (!cred) throw new Error(`凭证 ${credentialId} 不存在`);
+        return decryptCredential(cred.data);
+      },
+      log: (message: string, level = 'info') => {
+        console.log(`[${level.toUpperCase()}] [${node.id}] ${message}`);
+      },
+    };
+
+    // Execute with retry logic
+    const maxRetries = node.retry?.enabled ? (node.retry.count || 0) : 0;
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        if (attempt > 0) {
+          const delay = this.calculateBackoff(
+            attempt,
+            node.retry?.backoff || 'fixed',
+            node.retry?.delay || 1000
+          );
+          context.log(`重试 ${attempt}/${maxRetries}，延迟 ${delay}ms`, 'warn');
+          await this.sleep(delay);
+        }
+
+        const output = await nodeType.execute(node, input, context);
+
+        nodeExecution.status = 'success';
+        nodeExecution.output = output;
+        nodeExecution.finishedAt = new Date();
+        nodeExecution.retryAttempts = attempt;
+
+        await this.db.updateExecution(execution.id, {
+          nodeExecutions: execution.nodeExecutions,
+        });
+
+        // Find and execute next nodes (success path)
+        const nextNodes = this.findNextNodes(node.id, workflow, output, false);
+        for (const nextNode of nextNodes) {
+          await this.executeNode(nextNode.node, workflow, execution, nextNode.input);
+        }
+
+        return output;
+      } catch (error: any) {
+        lastError = error;
+        nodeExecution.retryHistory!.push({
+          attempt: attempt + 1,
+          error: error.message,
+          timestamp: new Date(),
+        });
+
+        if (attempt < maxRetries) {
+          await this.db.updateExecution(execution.id, {
+            nodeExecutions: execution.nodeExecutions,
+          });
+        }
       }
+    }
 
-      // 创建执行上下文
-      const context: ExecutionContext = {
-        workflowId: workflow.id,
-        executionId: execution.id,
-        getCredential: async (credentialId: string) => {
-          const cred = await this.db.getCredential(credentialId);
-          if (!cred) throw new Error(`凭证 ${credentialId} 不存在`);
-          return decryptCredential(cred.data);
-        },
-        log: (message: string, level = 'info') => {
-          console.log(`[${level.toUpperCase()}] [${node.id}] ${message}`);
-        },
-      };
+    // All retries failed
+    nodeExecution.status = 'error';
+    nodeExecution.error = lastError!.message;
+    nodeExecution.finishedAt = new Date();
+    nodeExecution.retryAttempts = maxRetries;
 
-      // 执行节点
-      const output = await nodeType.execute(node, input, context);
+    await this.db.updateExecution(execution.id, {
+      nodeExecutions: execution.nodeExecutions,
+    });
 
-      nodeExecution.status = 'success';
-      nodeExecution.output = output;
-      nodeExecution.finishedAt = new Date();
-
-      // 更新数据库
-      await this.db.updateExecution(execution.id, {
-        nodeExecutions: execution.nodeExecutions,
-      });
-
-      // 找到下一个节点
-      const nextNodes = this.findNextNodes(node.id, workflow, output);
-
-      // 递归执行下一个节点
-      for (const nextNode of nextNodes) {
+    // Check for error path
+    const errorNodes = this.findNextNodes(node.id, workflow, { error: lastError!.message }, true);
+    if (errorNodes.length > 0) {
+      context.log('执行错误分支', 'warn');
+      for (const nextNode of errorNodes) {
         await this.executeNode(nextNode.node, workflow, execution, nextNode.input);
       }
-
-      return output;
-    } catch (error: any) {
-      nodeExecution.status = 'error';
-      nodeExecution.error = error.message;
-      nodeExecution.finishedAt = new Date();
-
-      await this.db.updateExecution(execution.id, {
-        nodeExecutions: execution.nodeExecutions,
-      });
-
-      throw error;
+      return { error: lastError!.message };
     }
+
+    // Check workflow-level error handling
+    if (workflow.errorHandling?.onError === 'continue') {
+      context.log('工作流配置为继续执行，跳过此错误', 'warn');
+      return { error: lastError!.message };
+    }
+
+    throw lastError!;
+  }
+
+  private calculateBackoff(attempt: number, backoff: 'fixed' | 'exponential', baseDelay: number): number {
+    if (backoff === 'exponential') {
+      return baseDelay * Math.pow(2, attempt - 1);
+    }
+    return baseDelay;
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
   }
 
   private findNextNodes(
     nodeId: string,
     workflow: Workflow,
-    output: any
+    output: any,
+    errorPath: boolean
   ): Array<{ node: WorkflowNode; input: any }> {
-    const edges = workflow.edges.filter(e => e.source === nodeId);
+    const edges = workflow.edges.filter(e => {
+      if (e.source !== nodeId) return false;
+      // Filter by error path
+      return errorPath ? (e.errorEdge === true) : !e.errorEdge;
+    });
+
     const nextNodes: Array<{ node: WorkflowNode; input: any }> = [];
 
     for (const edge of edges) {
       const targetNode = workflow.nodes.find(n => n.id === edge.target);
       if (!targetNode) continue;
 
-      // IF 节点有特殊处理
-      if (edge.sourceHandle) {
-        // sourceHandle 是 'true' 或 'false'，表示条件分支
+      // IF node special handling
+      if (edge.sourceHandle && !errorPath) {
         if (edge.sourceHandle === 'true' && output.result === true) {
           nextNodes.push({ node: targetNode, input: output });
         } else if (edge.sourceHandle === 'false' && output.result === false) {

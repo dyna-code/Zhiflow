@@ -2,7 +2,7 @@ import { NodeRegistry } from './registry';
 import { ManualTriggerNode } from './trigger-manual';
 import { WebhookTriggerNode } from './trigger-webhook';
 import { HttpRequestNode } from './http-request';
-import { CodeNode } from './code';
+import { CodeSandboxedNode } from './code-sandboxed';
 import { IfNode } from './if';
 import { SetFieldsNode } from './set-fields';
 import { DelayNode } from './delay';
@@ -24,7 +24,7 @@ export function createNodeRegistry(): NodeRegistry {
   registry.register(DelayNode);
 
   // 逻辑节点
-  registry.register(CodeNode);
+  registry.register(CodeSandboxedNode);
   registry.register(IfNode);
 
   // 中国集成

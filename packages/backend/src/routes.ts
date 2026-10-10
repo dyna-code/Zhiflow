@@ -1,11 +1,13 @@
 import express, { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import crypto from 'crypto';
 import { Database } from './database';
 import { WorkflowExecutor } from './executor';
 import { NodeRegistry } from './nodes/registry';
 import { Scheduler } from './scheduler';
 import { encryptCredential } from './crypto';
 import { Workflow, Credential } from './types';
+import { authMiddleware, requireRole, AuthRequest } from './auth';
 
 export function createRoutes(
   db: Database,
@@ -16,7 +18,7 @@ export function createRoutes(
   const router = Router();
 
   // 获取所有节点类型
-  router.get('/api/node-types', async (req: Request, res: Response) => {
+  router.get('/api/node-types', authMiddleware, async (req: Request, res: Response) => {
     try {
       const nodeTypes = nodeRegistry.getAllNodeTypes().map(nt => ({
         type: nt.type,
@@ -35,7 +37,7 @@ export function createRoutes(
   });
 
   // 工作流管理
-  router.get('/api/workflows', async (req: Request, res: Response) => {
+  router.get('/api/workflows', authMiddleware, async (req: Request, res: Response) => {
     try {
       const workflows = await db.listWorkflows();
       res.json(workflows);
@@ -44,7 +46,7 @@ export function createRoutes(
     }
   });
 
-  router.get('/api/workflows/:id', async (req: Request, res: Response) => {
+  router.get('/api/workflows/:id', authMiddleware, async (req: Request, res: Response) => {
     try {
       const workflow = await db.getWorkflow(req.params.id);
       if (!workflow) {

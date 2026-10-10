@@ -6,6 +6,7 @@ import { WorkflowExecutor } from './executor';
 import { createNodeRegistry } from './nodes';
 import { Scheduler } from './scheduler';
 import { createRoutes } from './routes';
+import { createAuthRoutes } from './auth-routes';
 
 dotenv.config();
 
@@ -37,7 +38,10 @@ async function main() {
   app.use(cors());
   app.use(express.json());
 
-  // 注册路由
+  // 注册认证路由（无需认证）
+  app.use(createAuthRoutes(db));
+
+  // 注册业务路由（需要认证）
   app.use(createRoutes(db, executor, nodeRegistry, scheduler));
 
   // 启动服务器

@@ -6,6 +6,12 @@ export interface WorkflowNode {
   position: { x: number; y: number };
   data: Record<string, any>;
   credentials?: string; // credential ID
+  retry?: {
+    enabled: boolean;
+    count: number;
+    backoff: 'fixed' | 'exponential';
+    delay: number; // milliseconds
+  };
 }
 
 export interface WorkflowEdge {
@@ -14,6 +20,7 @@ export interface WorkflowEdge {
   target: string;
   sourceHandle?: string;
   targetHandle?: string;
+  errorEdge?: boolean; // true if this edge is for error routing
 }
 
 export interface Workflow {
@@ -26,6 +33,10 @@ export interface Workflow {
   trigger?: {
     type: 'manual' | 'cron' | 'webhook';
     config?: any;
+  };
+  webhookSecret?: string;
+  errorHandling?: {
+    onError: 'stop' | 'continue';
   };
   createdAt: Date;
   updatedAt: Date;
@@ -50,6 +61,12 @@ export interface NodeExecution {
   input?: any;
   output?: any;
   error?: string;
+  retryAttempts?: number;
+  retryHistory?: Array<{
+    attempt: number;
+    error: string;
+    timestamp: Date;
+  }>;
 }
 
 export interface Credential {
