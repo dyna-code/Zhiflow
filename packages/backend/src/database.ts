@@ -139,6 +139,10 @@ export class Database {
       fields.push(`trigger = $${paramIndex++}`);
       values.push(JSON.stringify(updates.trigger));
     }
+    if (updates.webhookSecret !== undefined) {
+      fields.push(`webhook_secret = $${paramIndex++}`);
+      values.push(updates.webhookSecret);
+    }
 
     fields.push(`updated_at = $${paramIndex++}`);
     values.push(new Date());
@@ -364,6 +368,7 @@ export class Database {
       nodes: row.nodes,
       edges: row.edges,
       trigger: row.trigger,
+      webhookSecret: row.webhook_secret,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };

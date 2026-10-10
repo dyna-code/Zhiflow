@@ -58,7 +58,7 @@ export function createRoutes(
     }
   });
 
-  router.post('/api/workflows', async (req: Request, res: Response) => {
+  router.post('/api/workflows', authMiddleware, requireRole('admin', 'editor'), async (req: Request, res: Response) => {
     try {
       const workflow: Workflow = {
         id: uuidv4(),
@@ -79,7 +79,7 @@ export function createRoutes(
     }
   });
 
-  router.put('/api/workflows/:id', async (req: Request, res: Response) => {
+  router.put('/api/workflows/:id', authMiddleware, requireRole('admin', 'editor'), async (req: Request, res: Response) => {
     try {
       const workflow = await db.getWorkflow(req.params.id);
       if (!workflow) {
@@ -110,6 +110,13 @@ export function createRoutes(
         const path = req.body.trigger.config?.path || `/webhook/${req.params.id}`;
         await db.deleteWebhookTrigger(req.params.id);
         await db.createWebhookTrigger(uuidv4(), req.params.id, path);
+        
+        // Generate webhook secret if not provided
+        if (req.body.webhookSecret !== undefined) {
+          updates.webhookSecret = req.body.webhookSecret;
+        } else if (!workflow.webhookSecret) {
+          updates.webhookSecret = crypto.randomBytes(32).toString('hex');
+        }
       } else if (workflow.trigger?.type === 'webhook' && !req.body.active) {
         await db.deleteWebhookTrigger(req.params.id);
       }
@@ -123,7 +130,7 @@ export function createRoutes(
     }
   });
 
-  router.delete('/api/workflows/:id', async (req: Request, res: Response) => {
+  router.delete('/api/workflows/:id', authMiddleware, requireRole('admin', 'editor'), async (req: Request, res: Response) => {
     try {
       scheduler.unscheduleWorkflow(req.params.id);
       await db.deleteWebhookTrigger(req.params.id);
@@ -135,7 +142,7 @@ export function createRoutes(
   });
 
   // 手动执行工作流
-  router.post('/api/workflows/:id/execute', async (req: Request, res: Response) => {
+  router.post('/api/workflows/:id/execute', authMiddleware, requireRole('admin', 'editor'), async (req: Request, res: Response) => {
     try {
       const executionId = await executor.executeWorkflow(req.params.id, req.body.data);
       res.json({ executionId });
@@ -145,7 +152,7 @@ export function createRoutes(
   });
 
   // 执行历史
-  router.get('/api/executions', async (req: Request, res: Response) => {
+  router.get('/api/executions', authMiddleware, async (req: Request, res: Response) => {
     try {
       const workflowId = req.query.workflowId as string | undefined;
       const executions = await db.listExecutions(workflowId);
@@ -155,7 +162,7 @@ export function createRoutes(
     }
   });
 
-  router.get('/api/executions/:id', async (req: Request, res: Response) => {
+  router.get('/api/executions/:id', authMiddleware, async (req: Request, res: Response) => {
     try {
       const execution = await db.getExecution(req.params.id);
       if (!execution) {
@@ -168,7 +175,7 @@ export function createRoutes(
   });
 
   // 凭证管理
-  router.get('/api/credentials', async (req: Request, res: Response) => {
+  router.get('/api/credentials', authMiddleware, async (req: Request, res: Response) => {
     try {
       const credentials = await db.listCredentials();
       res.json(credentials);
@@ -177,7 +184,7 @@ export function createRoutes(
     }
   });
 
-  router.post('/api/credentials', async (req: Request, res: Response) => {
+  router.post('/api/credentials', authMiddleware, requireRole('admin', 'editor'), async (req: Request, res: Response) => {
     try {
       const credential: Credential = {
         id: uuidv4(),
@@ -202,7 +209,7 @@ export function createRoutes(
     }
   });
 
-  router.delete('/api/credentials/:id', async (req: Request, res: Response) => {
+  router.delete('/api/credentials/:id', authMiddleware, requireRole('admin', 'editor'), async (req: Request, res: Response) => {
     try {
       await db.deleteCredential(req.params.id);
       res.json({ success: true });
@@ -219,6 +226,15 @@ export function createRoutes(
       
       if (!webhook) {
         return res.status(404).json({ error: 'Webhook不存在' });
+      }
+
+      // Check webhook secret if configured
+      const workflow = await db.getWorkflow(webhook.workflowId);
+      if (workflow?.webhookSecret) {
+        const providedSecret = req.headers['x-webhook-secret'] || req.query.secret;
+        if (providedSecret !== workflow.webhookSecret) {
+          return res.status(401).json({ error: 'Webhook密钥无效' });
+        }
       }
 
       const data = {
