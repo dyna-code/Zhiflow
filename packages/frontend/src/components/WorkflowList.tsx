@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { getWorkflows, createWorkflow, deleteWorkflow } from '../api';
-import { Plus, Trash2, Play } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
 export const WorkflowList: React.FC = () => {
   const { workflows, setWorkflows, currentWorkflow, setCurrentWorkflow } = useStore();

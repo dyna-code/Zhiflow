@@ -2,7 +2,7 @@ import React from 'react';
 import { Handle, Position } from 'reactflow';
 import { useStore } from '../store';
 
-export const CustomNode: React.FC<any> = ({ id, data, selected }) => {
+export const CustomNode: React.FC<any> = ({ data, selected }) => {
   const nodeTypes = useStore(state => state.nodeTypes);
   const nodeType = nodeTypes.find(nt => nt.type === data.nodeType);
 

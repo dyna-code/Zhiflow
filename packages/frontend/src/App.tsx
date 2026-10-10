@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import { ReactFlowProvider } from 'reactflow';
 import { useStore } from './store';
@@ -6,7 +6,7 @@ import { getNodeTypes } from './api';
 import { WorkflowList } from './components/WorkflowList';
 import { WorkflowEditor } from './components/WorkflowEditor';
 import { ExecutionList } from './components/ExecutionList';
-import { FileCode, History, Settings } from 'lucide-react';
+import { FileCode, History } from 'lucide-react';
 
 function App() {
   const { setNodeTypes, currentWorkflow } = useStore();

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import ReactFlow, {
   Node,
-  Edge,
   addEdge,
   Connection,
   useNodesState,
@@ -61,9 +60,17 @@ export const WorkflowEditor: React.FC = () => {
         data: n.data,
       }));
 
+      const workflowEdges = edges.map(e => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        sourceHandle: e.sourceHandle || undefined,
+        targetHandle: e.targetHandle || undefined,
+      }));
+
       const response = await updateWorkflow(currentWorkflow.id, {
         nodes: workflowNodes,
-        edges,
+        edges: workflowEdges,
       });
 
       setCurrentWorkflow(response.data);
