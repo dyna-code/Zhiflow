@@ -49,18 +49,22 @@ export const CodeSandboxedNode: NodeType = {
         globalThis.__logs = [];
       `);
 
-      // Compile and run user code
+      // Compile and run user code - store result in global
       const script = await isolate.compileScript(`
         (function() {
-          ${code}
+          const __result = (function() {
+            ${code}
+          })();
+          globalThis.__result = __result;
+          return __result;
         })()
       `);
 
-      const result = await script.run(ctx, { timeout: TIMEOUT_MS });
+      await script.run(ctx, { timeout: TIMEOUT_MS });
 
       // Get the logs
-      const logs = await ctx.global.get('__logs');
-      const logsArray = await logs.copy();
+      const logsRef = await ctx.global.get('__logs');
+      const logsArray = await logsRef.copy();
       
       // Log any captured logs
       if (logsArray && logsArray.length > 0) {
@@ -69,14 +73,20 @@ export const CodeSandboxedNode: NodeType = {
         }
       }
 
+      // Get the result from global scope
+      const resultRef = await ctx.global.get('__result');
+      let result;
+      
+      if (resultRef) {
+        result = await resultRef.copy();
+      }
+
       // Dispose of the isolate
       isolate.dispose();
 
       // Return the result
-      if (result && typeof result === 'object') {
-        return await result.copy();
-      } else if (result !== undefined) {
-        return { result };
+      if (result !== undefined && result !== null) {
+        return result;
       } else {
         return {};
       }
@@ -84,7 +94,7 @@ export const CodeSandboxedNode: NodeType = {
       context.log(`代码执行错误: ${error.message}`, 'error');
       
       // Check for timeout
-      if (error.message && error.message.includes('timeout')) {
+      if (error.message && (error.message.includes('timeout') || error.message.includes('timed out'))) {
         throw new Error(`代码执行超时（超过${TIMEOUT_MS}ms）`);
       }
       

@@ -149,7 +149,7 @@ describe('Sandboxed Code Node Security', () => {
       await expect(
         CodeSandboxedNode.execute(node, {}, mockContext)
       ).rejects.toThrow(/超时/);
-    });
+    }, 10000); // 10 second Jest timeout
 
     it('should timeout long-running operations', async () => {
       const node: WorkflowNode = {
@@ -170,7 +170,7 @@ describe('Sandboxed Code Node Security', () => {
       await expect(
         CodeSandboxedNode.execute(node, {}, mockContext)
       ).rejects.toThrow(/超时/);
-    });
+    }, 10000); // 10 second Jest timeout
   });
 
   describe('Memory limit enforcement', () => {
