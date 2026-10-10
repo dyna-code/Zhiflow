@@ -36,6 +36,7 @@ export class Database {
         edges JSONB NOT NULL,
         trigger JSONB,
         webhook_secret VARCHAR(255),
+        error_handling JSONB,
         created_at TIMESTAMP DEFAULT NOW(),
         updated_at TIMESTAMP DEFAULT NOW()
       )
@@ -73,13 +74,26 @@ export class Database {
         created_at TIMESTAMP DEFAULT NOW()
       )
     `);
+
+    // Add error_handling column if it doesn't exist (migration)
+    await this.pool.query(`
+      DO $$ 
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns 
+          WHERE table_name='workflows' AND column_name='error_handling'
+        ) THEN
+          ALTER TABLE workflows ADD COLUMN error_handling JSONB;
+        END IF;
+      END $$;
+    `);
   }
 
   // Workflows
   async createWorkflow(workflow: Workflow): Promise<void> {
     await this.pool.query(
-      `INSERT INTO workflows (id, name, description, active, nodes, edges, trigger, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      `INSERT INTO workflows (id, name, description, active, nodes, edges, trigger, webhook_secret, error_handling, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         workflow.id,
         workflow.name,
@@ -88,6 +102,8 @@ export class Database {
         JSON.stringify(workflow.nodes),
         JSON.stringify(workflow.edges),
         JSON.stringify(workflow.trigger),
+        workflow.webhookSecret,
+        JSON.stringify(workflow.errorHandling),
         workflow.createdAt,
         workflow.updatedAt,
       ]
@@ -142,6 +158,10 @@ export class Database {
     if (updates.webhookSecret !== undefined) {
       fields.push(`webhook_secret = $${paramIndex++}`);
       values.push(updates.webhookSecret);
+    }
+    if (updates.errorHandling !== undefined) {
+      fields.push(`error_handling = $${paramIndex++}`);
+      values.push(JSON.stringify(updates.errorHandling));
     }
 
     fields.push(`updated_at = $${paramIndex++}`);
@@ -369,6 +389,7 @@ export class Database {
       edges: row.edges,
       trigger: row.trigger,
       webhookSecret: row.webhook_secret,
+      errorHandling: row.error_handling,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };

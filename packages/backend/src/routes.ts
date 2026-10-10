@@ -68,6 +68,7 @@ export function createRoutes(
         nodes: req.body.nodes || [],
         edges: req.body.edges || [],
         trigger: req.body.trigger,
+        errorHandling: req.body.errorHandling,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -93,6 +94,7 @@ export function createRoutes(
       if (req.body.nodes !== undefined) updates.nodes = req.body.nodes;
       if (req.body.edges !== undefined) updates.edges = req.body.edges;
       if (req.body.trigger !== undefined) updates.trigger = req.body.trigger;
+      if (req.body.errorHandling !== undefined) updates.errorHandling = req.body.errorHandling;
       
       // 处理激活状态变更
       if (req.body.active !== undefined && req.body.active !== workflow.active) {
