@@ -9,7 +9,7 @@ interface Props {
 }
 
 export const ExecutionList: React.FC<Props> = ({ workflowId }) => {
-  const { executions, setExecutions, setCurrentExecution } = useStore();
+  const { executions, setExecutions } = useStore();
   const [selectedExecution, setSelectedExecution] = useState<any | null>(null);
 
   useEffect(() => {
