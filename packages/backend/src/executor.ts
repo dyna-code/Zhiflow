@@ -113,7 +113,8 @@ export class WorkflowExecutor {
     };
 
     // Execute with retry logic
-    const maxRetries = node.retry?.enabled ? (node.retry.count || 0) : 0;
+    const retryConfig = node.data?.retry;
+    const maxRetries = retryConfig?.enabled ? (retryConfig.count || 0) : 0;
     let lastError: Error | null = null;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -121,8 +122,8 @@ export class WorkflowExecutor {
         if (attempt > 0) {
           const delay = this.calculateBackoff(
             attempt,
-            node.retry?.backoff || 'fixed',
-            node.retry?.delay || 1000
+            retryConfig?.backoff || 'fixed',
+            retryConfig?.delay || 1000
           );
           context.log(`重试 ${attempt}/${maxRetries}，延迟 ${delay}ms`, 'warn');
           await this.sleep(delay);
@@ -185,6 +186,11 @@ export class WorkflowExecutor {
     // Check workflow-level error handling
     if (workflow.errorHandling?.onError === 'continue') {
       context.log('工作流配置为继续执行，跳过此错误', 'warn');
+      // Continue to next nodes even after error
+      const nextNodes = this.findNextNodes(node.id, workflow, { error: lastError!.message }, false);
+      for (const nextNode of nextNodes) {
+        await this.executeNode(nextNode.node, workflow, execution, nextNode.input);
+      }
       return { error: lastError!.message };
     }
 
