@@ -18,15 +18,21 @@ docker compose version
 ### 中国大陆用户镜像加速
 
 #### Docker Hub 镜像
+使用您已知可用的镜像源（例如云服务商提供的加速器）。
+
 编辑 `/etc/docker/daemon.json`:
 ```json
 {
   "registry-mirrors": [
-    "https://docker.mirrors.ustc.edu.cn",
-    "https://registry.docker-cn.com"
+    "https://您的镜像源地址"
   ]
 }
 ```
+
+常见选项:
+- 阿里云: https://[您的ID].mirror.aliyuncs.com
+- 腾讯云: https://mirror.ccs.tencentyun.com
+- 华为云: https://[您的ID].mirror.swr.myhuaweicloud.com
 
 重启 Docker:
 ```bash
@@ -34,10 +40,7 @@ sudo systemctl restart docker
 ```
 
 #### npm 镜像
-在构建前设置（Dockerfile 会继承）:
-```bash
-export npm_config_registry=https://registry.npmmirror.com
-```
+在 docker compose 构建时指定（见下文 .env 配置）。
 
 ---
 
@@ -45,12 +48,14 @@ export npm_config_registry=https://registry.npmmirror.com
 
 ### 步骤 1: 解压源代码包
 
+源代码归档包含 `liucheng-workflow/` 前缀，会自动创建子目录:
+
 ```bash
-# 解压源代码归档文件
+# 解压源代码归档文件（自动创建 liucheng-workflow/ 目录）
 tar -xzf liucheng-workflow-src.tar.gz
 
 # 进入项目目录
-cd liucheng-workflow-src
+cd liucheng-workflow
 ```
 
 ---
@@ -77,6 +82,9 @@ POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 # 后端配置
 ENCRYPTION_KEY=${ENCRYPTION_KEY}
 JWT_SECRET=${JWT_SECRET}
+
+# 可选：npm 镜像源（中国大陆用户可取消注释）
+# NPM_REGISTRY=https://registry.npmmirror.com
 EOF
 
 # 保护 .env 文件权限
@@ -84,6 +92,12 @@ chmod 600 .env
 
 # 验证文件内容
 cat .env
+```
+
+**中国大陆用户**: 如需使用 npm 镜像加速构建，取消注释 `NPM_REGISTRY` 行:
+```bash
+# 启用 npm 镜像
+sed -i 's/# NPM_REGISTRY=/NPM_REGISTRY=/' .env
 ```
 
 **安全提示**: 
@@ -99,6 +113,7 @@ cat .env
 | `POSTGRES_PASSWORD` | 数据库密码（必须设置强密码） | 自动生成 |
 | `ENCRYPTION_KEY` | 凭证加密密钥（32字节，用于AES加密） | 自动生成 |
 | `JWT_SECRET` | JWT签名密钥（用于用户认证） | 自动生成 |
+| `NPM_REGISTRY` | npm镜像源（可选，默认官方源） | `https://registry.npmmirror.com` |
 
 ---
 
@@ -498,14 +513,14 @@ docker network inspect liucheng-workflow_default
 
 **解决**:
 ```bash
-# 使用国内 npm 镜像
-export npm_config_registry=https://registry.npmmirror.com
-
-# 增加超时时间
-export npm_config_fetch_timeout=300000
+# 方法 1: 在 .env 中设置 npm 镜像源
+echo "NPM_REGISTRY=https://registry.npmmirror.com" >> .env
 
 # 重新构建
 docker compose build --no-cache
+
+# 方法 2: 临时使用镜像源构建
+NPM_REGISTRY=https://registry.npmmirror.com docker compose build --no-cache
 ```
 
 #### 6. 内存不足
@@ -595,6 +610,9 @@ POSTGRES_USER=postgres
 POSTGRES_PASSWORD=$(openssl rand -base64 32)
 ENCRYPTION_KEY=$(openssl rand -base64 32)
 JWT_SECRET=$(openssl rand -base64 32)
+
+# 可选：npm 镜像源
+# NPM_REGISTRY=https://registry.npmmirror.com
 ```
 
 ### 企业微信消息格式示例
