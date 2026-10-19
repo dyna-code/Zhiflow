@@ -1,12 +1,9 @@
 import React, { useState } from 'react';
 import { useStore } from '../store';
-import { v4 as uuidv4 } from 'uuid';
-import { useReactFlow } from 'reactflow';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
 export const NodePanel: React.FC = () => {
   const nodeTypes = useStore(state => state.nodeTypes);
-  const { setNodes } = useReactFlow();
   
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({
     trigger: true,
@@ -26,36 +23,6 @@ export const NodePanel: React.FC = () => {
     event.dataTransfer.effectAllowed = 'move';
   };
 
-  const onDragOver = (event: React.DragEvent) => {
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-  };
-
-  const onDrop = (event: React.DragEvent) => {
-    event.preventDefault();
-
-    const nodeType = event.dataTransfer.getData('application/reactflow');
-    const nodeTypeData = nodeTypes.find(nt => nt.type === nodeType);
-    if (!nodeTypeData) return;
-
-    const position = {
-      x: event.clientX - 250,
-      y: event.clientY - 100,
-    };
-
-    const newNode = {
-      id: uuidv4(),
-      type: 'custom',
-      position,
-      data: {
-        label: nodeTypeData.name,
-        nodeType: nodeType,
-      },
-    };
-
-    setNodes((nds) => nds.concat(newNode));
-  };
-
   const getCategoryLabel = (category: string) => {
     switch (category) {
       case 'trigger':
@@ -72,11 +39,7 @@ export const NodePanel: React.FC = () => {
   const categories = ['trigger', 'action', 'logic'];
 
   return (
-    <div
-      className="w-64 bg-white border-r border-gray-200 overflow-y-auto"
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-    >
+    <div className="w-64 bg-white border-r border-gray-200 overflow-y-auto">
       <div className="p-4">
         <h2 className="text-lg font-semibold mb-4">节点库</h2>
 

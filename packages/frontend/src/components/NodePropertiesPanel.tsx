@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStore } from '../store';
 import { useReactFlow } from 'reactflow';
-import { X } from 'lucide-react';
+import { X, Trash2 } from 'lucide-react';
 
 interface Props {
   nodeId: string;
@@ -9,7 +9,14 @@ interface Props {
 
 export const NodePropertiesPanel: React.FC<Props> = ({ nodeId }) => {
   const { setSelectedNode, nodeTypes } = useStore();
-  const { getNode, setNodes } = useReactFlow();
+  const { getNode, setNodes, deleteElements } = useReactFlow();
+
+  const handleDeleteNode = async () => {
+    if (!confirm('确定要删除此节点吗？与它相连的连线也会被删除。')) return;
+    // Also removes edges connected to this node
+    await deleteElements({ nodes: [{ id: nodeId }] });
+    setSelectedNode(null);
+  };
 
   const node = getNode(nodeId);
   if (!node) return null;
@@ -209,6 +216,16 @@ export const NodePropertiesPanel: React.FC<Props> = ({ nodeId }) => {
             )}
           </div>
         )}
+
+        <div className="mt-6 pt-6 border-t border-gray-200">
+          <button
+            onClick={handleDeleteNode}
+            className="w-full px-4 py-2 flex items-center justify-center gap-2 text-red-600 border border-red-300 rounded hover:bg-red-50"
+          >
+            <Trash2 size={16} />
+            删除节点
+          </button>
+        </div>
       </div>
     </div>
   );

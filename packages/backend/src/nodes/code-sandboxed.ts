@@ -1,8 +1,27 @@
-import ivm from 'isolated-vm';
 import { NodeType } from '../types';
 
 const TIMEOUT_MS = 5000; // 5 seconds
 const MEMORY_LIMIT_MB = 128;
+
+type IvmModule = typeof import('isolated-vm');
+
+// isolated-vm is a native module that must be compiled on install. Load it lazily so
+// the rest of the backend still starts if it is unavailable (e.g. no C++ build tools).
+let ivmModule: IvmModule | null = null;
+async function loadIvm(): Promise<IvmModule> {
+  if (ivmModule) return ivmModule;
+  try {
+    const mod: any = await import('isolated-vm');
+    ivmModule = (mod.default ?? mod) as IvmModule;
+    return ivmModule;
+  } catch (error: any) {
+    throw new Error(
+      `代码节点需要 isolated-vm（本机未安装或未编译成功）。` +
+        `请安装 Python 和 Visual Studio C++ 构建工具后重新执行 npm rebuild isolated-vm。` +
+        `原始错误: ${error.message}`
+    );
+  }
+}
 
 export const CodeSandboxedNode: NodeType = {
   type: 'code',
@@ -27,6 +46,8 @@ export const CodeSandboxedNode: NodeType = {
     }
 
     context.log('执行JavaScript代码（沙箱隔离）');
+
+    const ivm = await loadIvm();
 
     try {
       // Create isolated VM with memory limit

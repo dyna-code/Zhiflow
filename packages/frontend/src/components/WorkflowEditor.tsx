@@ -11,14 +11,16 @@ import ReactFlow, {
   MiniMap,
   NodeTypes,
   Panel,
+  useReactFlow,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
+import { v4 as uuidv4 } from 'uuid';
 import { useStore } from '../store';
 import { updateWorkflow, executeWorkflow } from '../api';
 import { CustomNode } from './CustomNode';
 import { NodePanel } from './NodePanel';
 import { NodePropertiesPanel } from './NodePropertiesPanel';
-import { Play, Save, AlertTriangle } from 'lucide-react';
+import { Play, Save, AlertTriangle, Trash2 } from 'lucide-react';
 
 const nodeTypes: NodeTypes = {
   custom: CustomNode,
@@ -26,6 +28,8 @@ const nodeTypes: NodeTypes = {
 
 export const WorkflowEditor: React.FC = () => {
   const { currentWorkflow, setCurrentWorkflow, selectedNode, setSelectedNode } = useStore();
+  const nodeTypeDefs = useStore(state => state.nodeTypes);
+  const { screenToFlowPosition, deleteElements } = useReactFlow();
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedEdge, setSelectedEdge] = useState<Edge | null>(null);
@@ -98,6 +102,43 @@ export const WorkflowEditor: React.FC = () => {
     }
   };
 
+  // Drag & drop from the node palette onto the canvas
+  const onDragOver = useCallback((event: React.DragEvent) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+  }, []);
+
+  const onDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault();
+
+      const nodeType = event.dataTransfer.getData('application/reactflow');
+      if (!nodeType) return;
+
+      const nodeTypeData = nodeTypeDefs.find(nt => nt.type === nodeType);
+      if (!nodeTypeData) return;
+
+      // Convert screen coordinates to canvas coordinates (accounts for pan/zoom)
+      const position = screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      });
+
+      const newNode: Node = {
+        id: uuidv4(),
+        type: 'custom',
+        position,
+        data: {
+          label: nodeTypeData.name,
+          nodeType,
+        },
+      };
+
+      setNodes((nds) => nds.concat(newNode));
+    },
+    [nodeTypeDefs, screenToFlowPosition, setNodes]
+  );
+
   const onNodeClick = useCallback((_: React.MouseEvent, node: Node) => {
     setSelectedNode(node.id);
   }, [setSelectedNode]);
@@ -106,6 +147,25 @@ export const WorkflowEditor: React.FC = () => {
     setSelectedNode(null);
     setSelectedEdge(null);
   }, [setSelectedNode]);
+
+  // Keep the side panels in sync when elements are removed (button or Backspace/Delete key)
+  const onNodesDelete = useCallback((deleted: Node[]) => {
+    if (selectedNode && deleted.some(n => n.id === selectedNode)) {
+      setSelectedNode(null);
+    }
+  }, [selectedNode, setSelectedNode]);
+
+  const onEdgesDelete = useCallback((deleted: Edge[]) => {
+    setSelectedEdge(current =>
+      current && deleted.some(e => e.id === current.id) ? null : current
+    );
+  }, []);
+
+  const handleDeleteEdge = async () => {
+    if (!selectedEdge) return;
+    await deleteElements({ edges: [{ id: selectedEdge.id }] });
+    setSelectedEdge(null);
+  };
 
   const onEdgeClick = useCallback((_: React.MouseEvent, edge: Edge) => {
     setSelectedEdge(edge);
@@ -141,6 +201,11 @@ export const WorkflowEditor: React.FC = () => {
           onNodeClick={onNodeClick}
           onEdgeClick={onEdgeClick}
           onPaneClick={onPaneClick}
+          onDrop={onDrop}
+          onDragOver={onDragOver}
+          onNodesDelete={onNodesDelete}
+          onEdgesDelete={onEdgesDelete}
+          deleteKeyCode={['Backspace', 'Delete']}
           nodeTypes={nodeTypes}
           fitView
         >
@@ -230,6 +295,16 @@ export const WorkflowEditor: React.FC = () => {
                   </div>
                 </div>
               </label>
+            </div>
+
+            <div className="pt-4 border-t border-gray-200">
+              <button
+                onClick={handleDeleteEdge}
+                className="w-full px-4 py-2 flex items-center justify-center gap-2 text-red-600 border border-red-300 rounded hover:bg-red-50"
+              >
+                <Trash2 size={16} />
+                删除连线
+              </button>
             </div>
           </div>
         </div>
